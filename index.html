@@ -41,7 +41,7 @@ h2{font-family:Georgia,serif;margin:20px 0 10px;font-size:1.4rem}
 .price{font-weight:800;color:var(--gold)}
 .add{background:var(--choc);color:#fff8ec;padding:7px 14px;border-radius:99px;font-weight:600;font-size:.85rem}
 .fav{font-size:1.1rem;margin-left:auto}
-.info{background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-top:24px;display:grid;gap:8px}
+#announcement{background:var(--gold2);color:#3b1f14;padding:12px 15px;border-radius:14px;margin:8px 0;font-weight:700}\n.item.sold-out{opacity:.62}\n.add:disabled{opacity:.55;cursor:not-allowed}\n.info{background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-top:24px;display:grid;gap:8px}
 .info a{color:var(--pink);font-weight:600}
 footer{text-align:center;color:var(--mute);font-size:.78rem;padding:20px}
 #cartbtn{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);background:var(--choc);color:#fff8ec;padding:15px 18px;border-radius:16px;display:none;justify-content:space-between;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:8;max-width:600px;margin:auto}
@@ -70,7 +70,7 @@ footer{text-align:center;color:var(--mute);font-size:.78rem;padding:20px}
 <body>
 <header>
   <button id="theme" aria-label="Toggle dark mode">🌓</button>
-  <div class="status">📍 Essenwood, Berea · Durban · Opens from 4 pm</div>
+  <div class="status" id="shopstatus">🕓 Checking shop hours…</div>
   <h1>Randeree’s <span>✕</span> Swirl’d</h1>
   <p>Home made ice cream meets soft serve – your way. Build your order and send it straight to us on WhatsApp.</p>
   <div class="cta">
@@ -84,6 +84,7 @@ footer{text-align:center;color:var(--mute);font-size:.78rem;padding:20px}
   <div class="tabs" id="tabs"></div>
 </div>
 <main>
+  <div id="announcement" hidden></div>
   <div id="list"></div>
   <section class="info">
     <b>Find us</b>
@@ -92,66 +93,38 @@ footer{text-align:center;color:var(--mute);font-size:.78rem;padding:20px}
     <div>🕓 Opens from 4 pm – confirm trading days with the shop.</div>
   </section>
 </main>
-<footer>Prices and menu as listed by the shop. Demo concept – built by CircuitSentry Dev.</footer>
+<footer>Prices and availability are managed by Randeree’s X Swirl’d. Built by CircuitSentry Dev.</footer>
 <button id="cartbtn"><span id="cc">0 items</span><span id="ct">R0</span></button>
 <div class="sheet" id="optsheet"><div class="panel" id="optpanel"></div></div>
 <div class="sheet" id="cartsheet"><div class="panel" id="cartpanel"></div></div>
 <script>
-const CFG={shop:"Randeree’s X Swirl’d",wa:"27722448378"};
-const SAUCES=["Chocolate","Caramel","Biscoff","White Chocolate","Strawberry"];
-const SPEC=["Pistachio","Nutella","Kinder Bueno"];
-const TOPS=["Flake","Nuts","Sprinkles","Oreo Crumble","Biscoff Crumble","Kataifi"];
-const SW=["Vanilla","Chocolate","Mixed"];
-const ADD=[{k:"Extra sauce",p:10,c:SAUCES},{k:"Topping",p:10,c:TOPS},{k:"Speciality sauce",p:20,c:SPEC}];
-const CATS=["Scoops & Swirls","Signature","Sundaes","Shakes & Freezos"];
-const M=[
-{c:0,e:"🍨",n:"1 Scoop",d:"Home made ice cream, flavour of your choice",p:50,add:1,free:"Flavour (tell us in notes)"},
-{c:0,e:"🍨",n:"2 Scoops",d:"Two home made scoops",p:90,add:1,free:"Flavours (tell us in notes)"},
-{c:0,e:"🍦",n:"Swirl",d:"Soft serve in a sugar cone or cup",p:30,add:1,o:[{k:"Flavour",c:SW,r:1},{k:"Served in",c:["Sugar cone","Cup"],r:1}]},
-{c:0,e:"🍡",n:"Mini Cone Palette – 3 cones",d:"Mini scoops on mini sugar cones",p:80},
-{c:0,e:"🍡",n:"Mini Cone Palette – 5 cones",d:"Mini scoops on mini sugar cones",p:120},
-{c:1,e:"🍦",n:"The Scoop & Swirl",d:"1 scoop home made + 1 swirl soft serve + sauce + topping",p:100,o:[{k:"Swirl",c:SW,r:1},{k:"Sauce",c:SAUCES,r:1},{k:"Topping",c:TOPS,r:1}]},
-{c:1,e:"🧇",n:"Swirl’d Nachos",d:"Crisp wafer nachos layered with soft serve, luxe sauces & toppings",p:120,o:[{k:"Sauce",c:SAUCES,r:1}]},
-{c:1,e:"🍰",n:"Malva Dream",d:"Warm malva pudding with a scoop or swirl, sauce & topping",p:120,o:[{k:"Ice cream",c:["Scoop","Swirl"],r:1},{k:"Sauce",c:SAUCES,r:1},{k:"Topping",c:TOPS,r:1}]},
-{c:1,e:"🍫",n:"Brownie Affair",d:"Warm brownie with a scoop or swirl, sauce & topping",p:120,o:[{k:"Ice cream",c:["Scoop","Swirl"],r:1},{k:"Sauce",c:SAUCES,r:1},{k:"Topping",c:TOPS,r:1}]},
-{c:2,e:"🍫",n:"Ferrero Indulgence",d:"Ferrero Rocher & chocolate flake ice cream, chocolate sauce, nutella, flake, Ferrero pieces",p:120},
-{c:2,e:"🍓",n:"Strawberry Dream",d:"Vanilla & strawberry ice cream, strawberry & white choc sauce, Tennis biscuit, meringue",p:120},
-{c:2,e:"🥜",n:"Pistachio Royale",d:"Pistachio & toasted almond ice cream, pistachio sauce, white chocolate, crushed almonds & pistachios",p:120},
-{c:2,e:"🍪",n:"Lotus Bliss",d:"Lotus & toasted almond ice cream, Biscoff sauce, white chocolate, Biscoff crumble",p:120},
-{c:2,e:"🍨",n:"Ferrero Rocher Sundae",d:"Speciality sundae",p:120},
-{c:2,e:"💚",n:"Dubai Choc Brownie Sundae",d:"Speciality sundae",p:120},
-{c:2,e:"🍫",n:"Triple Choc Brownie Sundae",d:"Speciality sundae",p:120},
-{c:2,e:"🍬",n:"Kinder Bueno Sundae",d:"Speciality sundae",p:120},
-{c:2,e:"🍪",n:"Cookie Crumble",d:"Sundae",p:90},
-{c:2,e:"🍪",n:"Oreo Crumble",d:"Sundae",p:90},
-{c:2,e:"🍪",n:"Biscoff Crumble",d:"Sundae",p:90},
-{c:3,e:"🥤",n:"Milkshake",d:"Classic milkshake",p:60,o:[{k:"Flavour",c:["Vanilla","Chocolate","Strawberry"],r:1}]},
-{c:3,e:"🥤",n:"Gourmet Milkshake",d:"Lotus, Ferrero or Raffaello",p:80,o:[{k:"Flavour",c:["Lotus","Ferrero","Raffaello"],r:1}]},
-{c:3,e:"🧊",n:"Freezo",d:"Icy frozen drink",p:50,o:[{k:"Flavour",c:["Coffee","Chocolate","Fruity"],r:1}]}
-];
+</script>
+<script src="menu.js"></script>
+<script>
+
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let cart=store.get("cart",[]),favs=store.get("favs",[]),cat=-1,term="",cur=null;
+let cart=store.get("cart",[]),favs=store.get("favs",[]),cat=-1,term="",cur=null,SETTINGS=null;
 const R=n=>"R"+n;
 function tabs(){const t=["All","⭐ Favourites",...CATS];$("#tabs").innerHTML=t.map((x,i)=>`<button class="${cat===i-2?"on":""}" data-c="${i-2}">${x}</button>`).join("")}
 $("#tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;cat=+b.dataset.c;tabs();render()};
 $("#q").oninput=e=>{term=e.target.value.toLowerCase();render()};
 function render(){
-  let items=M.map((m,i)=>({...m,i}));
+  let items=M.map((m,i)=>({...m,i,p:SETTINGS?.prices?.[m.n]??m.p,soldOut:(SETTINGS?.soldOut||[]).includes(m.n)}));
   if(cat===-1)items=items.filter(m=>favs.includes(m.n));else if(cat>=0)items=items.filter(m=>m.c===cat);
   if(term)items=items.filter(m=>(m.n+m.d).toLowerCase().includes(term));
   if(!items.length){$("#list").innerHTML=`<div class="empty">${cat===-1?"Tap ♡ on items to save your favourites.":"Nothing found."}</div>`;return}
   const groups=(cat===-2||term)?CATS.map((n,ci)=>[n,items.filter(m=>m.c===ci)]):[[cat>=0?CATS[cat]:"Favourites",items]];
   $("#list").innerHTML=groups.filter(g=>g[1].length).map(g=>`<h2>${g[0]}</h2><div class="grid">${g[1].map(m=>`
-  <div class="item"><div class="em">${m.e}</div><div style="flex:1"><div class="row"><h3>${m.n}</h3><button class="fav" data-f="${m.i}" aria-label="Favourite">${favs.includes(m.n)?"❤️":"🤍"}</button></div><p>${m.d}</p>
-  <div class="row"><span class="price">${R(m.p)}</span><button class="add" data-a="${m.i}">Add +</button></div></div></div>`).join("")}</div>`).join("");
+  <div class="item ${m.soldOut?"sold-out":""}"><div class="em">${m.e}</div><div style="flex:1"><div class="row"><h3>${m.n}</h3><button class="fav" data-f="${m.i}" aria-label="Favourite">${favs.includes(m.n)?"❤️":"🤍"}</button></div><p>${m.d}</p>
+  <div class="row"><span class="price">${R(m.p)}${m.soldOut?" · Sold out":""}</span><button class="add" data-a="${m.i}" ${m.soldOut?"disabled":""}>${m.soldOut?"Unavailable":"Add +"}</button></div></div></div>`).join("")}</div>`).join("");
 }
 $("#list").onclick=e=>{
   const a=e.target.closest("[data-a]"),f=e.target.closest("[data-f]");
   if(f){const n=M[f.dataset.f].n;favs=favs.includes(n)?favs.filter(x=>x!==n):[...favs,n];store.set("favs",favs);render()}
   if(a)openOpt(+a.dataset.a)};
 function openOpt(i){
-  const m=M[i];cur=m;
+  const base=M[i],m={...base,p:SETTINGS?.prices?.[base.n]??base.p};if((SETTINGS?.soldOut||[]).includes(m.n))return;cur=m;
   const opts=(m.o||[]).map(o=>`<div class="opt"><b>${o.k}${o.r?" *":""}</b><div class="chips">${o.c.map((c,j)=>`<label><input type="radio" name="o_${o.k}" value="${c}" ${o.r&&j===0?"checked":""}>${c}</label>`).join("")}</div></div>`).join("");
   const adds=m.add?ADD.map(a=>`<div class="opt"><b>${a.k} (+${R(a.p)} each)</b><div class="chips">${a.c.map(c=>`<label><input type="checkbox" data-p="${a.p}" data-k="${a.k}" value="${c}">${c}</label>`).join("")}</div></div>`).join(""):"";
   $("#optpanel").innerHTML=`<h3>${m.e} ${m.n}</h3><p style="color:var(--mute);font-size:.88rem">${m.d}</p>${opts}${adds}
@@ -204,7 +177,18 @@ $("#cartpanel").onclick=e=>{
   }};
 $("#theme").onclick=()=>{const d=document.documentElement,dark=getComputedStyle(d).getPropertyValue("--bg").trim()==="#1c110c";d.dataset.theme=dark?"light":"dark";store.set("theme",d.dataset.theme)};
 const th=store.get("theme",null);if(th)document.documentElement.dataset.theme=th;
-tabs();cat=-2;tabs();render();bar();
+async function initShop(){
+  SETTINGS=await loadSettings();
+  const status=shopStatus(SETTINGS);
+  $("#shopstatus").textContent=status.text+" · Essenwood, Berea";
+  $("#announcement").textContent=SETTINGS.banner||"";
+  $("#announcement").hidden=!SETTINGS.banner;
+  const hours=hoursHtml(SETTINGS);
+  const info=document.querySelector(".info");
+  if(info){const h=document.createElement("div");h.id="livehours";h.textContent=hours;info.appendChild(h);}
+  tabs();cat=-2;tabs();render();bar();
+}
+initShop();
 </script>
 </body>
 </html>
