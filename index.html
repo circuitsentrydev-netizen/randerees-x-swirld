@@ -100,13 +100,10 @@ footer{text-align:center;color:var(--mute);font-size:.78rem;padding:20px}
 <button id="cartbtn"><span id="cc">0 items</span><span id="ct">R0</span></button>
 <div class="sheet" id="optsheet"><div class="panel" id="optpanel"></div></div>
 <div class="sheet" id="cartsheet"><div class="panel" id="cartpanel"></div></div>
-<script>
-</script>
 <script src="menu.js"></script>
 <script>
 
 const $=s=>document.querySelector(s);
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let cart=store.get("cart",[]),favs=store.get("favs",[]),cat=-1,term="",cur=null,SETTINGS=null;
 const R=n=>"R"+n;
 function tabs(){const t=["All","⭐ Favourites",...CATS];$("#tabs").innerHTML=t.map((x,i)=>`<button class="${cat===i-2?"on":""}" data-c="${i-2}">${x}</button>`).join("")}
