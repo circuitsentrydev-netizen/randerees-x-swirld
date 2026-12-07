@@ -43,17 +43,16 @@
   }
   function renderProducts(){
     const rows=products.filter(p=>category==='All'||p.categories?.name===category);
-    $('#products').innerHTML=rows.length?rows.map(p=>`<article class="product"><div class="visual">${p.image_url?'<img src="'+escapeHtml(p.image_url)+'" alt="'+escapeHtml(p.name)+'" loading="lazy">':'<div class="product-placeholder" aria-label="Product image unavailable"></div>'}</div><div class="product-body"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.description)}</p><div class="bottom"><span class="price">${money(p.price)}</span>${p.sold_out?'<span class="sold">Sold out</span>':'<button class="btn" type="button" data-add="${p.id}">Add to bag +</button>'}</div></div></article>`).join(''):'<p class="muted">No products in this category yet.</p>';
-    const productById=new Map(rows.filter(p=>p&&p.id).map(p=>[String(p.id),p]));
-    $('#products').querySelectorAll('button[data-add]').forEach(button=>{
-      const productId=String(button.getAttribute('data-add')||'');
-      const product=productById.get(productId);
+    $('#products').innerHTML=rows.length?rows.map((p,index)=>`<article class="product"><div class="visual">${p.image_url?'<img src="'+escapeHtml(p.image_url)+'" alt="'+escapeHtml(p.name)+'" loading="lazy">':'<div class="product-placeholder" aria-label="Product image unavailable"></div>'}</div><div class="product-body"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.description)}</p><div class="bottom"><span class="price">${money(p.price)}</span>${p.sold_out?'<span class="sold">Sold out</span>':'<button class="btn" type="button" data-add-index="${index}">Add to bag +</button>'}</div></div></article>`).join(''):'<p class="muted">No products in this category yet.</p>';
+    $('#products').querySelectorAll('button[data-add-index]').forEach(button=>{
       button.addEventListener('click',event=>{
         event.preventDefault();event.stopPropagation();
         if(button.dataset.busy==='1')return;
         button.dataset.busy='1';button.disabled=true;
         try{
-          if(!product){console.error('Product lookup failed',{productId,availableIds:[...productById.keys()]});toast('This item is still loading. Refresh the menu and try again.');return;}
+          const index=Number(button.dataset.addIndex);
+          const product=Number.isInteger(index)&&index>=0?rows[index]:null;
+          if(!product||!product.id){console.error('Rendered product row missing',{index,rowsLength:rows.length});toast('This menu item is unavailable. Refresh the menu and try again.');return;}
           addProductToCart(product,button);
         }catch(error){console.error('Cart add failed',error);toast(error.message||'Could not add this item. Please try again.');}
         finally{button.dataset.busy='0';if(button.isConnected)button.disabled=false;}
