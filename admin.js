@@ -35,7 +35,8 @@ done++;status.textContent='Uploaded '+done+' of '+entries.length+' product photo
 }catch(err){failed.push(product.name+': '+(err.message||'upload failed'));}
 }
 await loadProducts();
-status.textContent=done+' photos uploaded and assigned.'+(failed.length?' '+failed.length+' skipped/failed: '+failed.join('; '):' All matching products updated.');
+const finalStatus=$('#bulkPhotoStatus');
+if(finalStatus)finalStatus.textContent=done+' photos uploaded and assigned.'+(failed.length?' '+failed.length+' skipped/failed: '+failed.join('; '):' All matching products updated.');
 toast(done+' product photos saved to storage.');
 }catch(err){console.error('Bulk photo upload failed',err);status.textContent=err.message||'Could not process the ZIP.';toast(status.textContent);}
 finally{button.disabled=false;}
