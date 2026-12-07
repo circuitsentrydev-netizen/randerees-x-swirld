@@ -44,9 +44,20 @@
   function renderProducts(){
     const rows=products.filter(p=>category==='All'||p.categories?.name===category);
     $('#products').innerHTML=rows.length?rows.map(p=>`<article class="product"><div class="visual">${p.image_url?'<img src="'+escapeHtml(p.image_url)+'" alt="'+escapeHtml(p.name)+'" loading="lazy">':'<div class="product-placeholder" aria-label="Product image unavailable"></div>'}</div><div class="product-body"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.description)}</p><div class="bottom"><span class="price">${money(p.price)}</span>${p.sold_out?'<span class="sold">Sold out</span>':'<button class="btn" type="button" data-add="${p.id}">Add to bag +</button>'}</div></div></article>`).join(''):'<p class="muted">No products in this category yet.</p>';
+    const productById=new Map(rows.filter(p=>p&&p.id).map(p=>[String(p.id),p]));
     $('#products').querySelectorAll('button[data-add]').forEach(button=>{
-      const p=rows.find(item=>String(item.id)===String(button.dataset.add));
-      button.addEventListener('click',event=>{event.preventDefault();if(button.dataset.busy==='1')return;button.dataset.busy='1';try{addProductToCart(p,button);}catch(error){console.error('Cart add failed',error);toast(error.message||'Could not add this item. Please try again.');}finally{button.dataset.busy='0';}});
+      const productId=String(button.getAttribute('data-add')||'');
+      const product=productById.get(productId);
+      button.addEventListener('click',event=>{
+        event.preventDefault();event.stopPropagation();
+        if(button.dataset.busy==='1')return;
+        button.dataset.busy='1';button.disabled=true;
+        try{
+          if(!product){console.error('Product lookup failed',{productId,availableIds:[...productById.keys()]});toast('This item is still loading. Refresh the menu and try again.');return;}
+          addProductToCart(product,button);
+        }catch(error){console.error('Cart add failed',error);toast(error.message||'Could not add this item. Please try again.');}
+        finally{button.dataset.busy='0';if(button.isConnected)button.disabled=false;}
+      });
     });
   }
   function renderCart(){const el=$('#cartBody');if(!cart.length){el.innerHTML='<p class="muted">Your bag is empty. Pick something delicious from the menu.</p>';return;}el.innerHTML=cart.map((x,i)=>'<div class="row"><div><strong>'+escapeHtml(x.name)+'</strong><span class="muted">'+escapeHtml((Array.isArray(x.options)?x.options:[]).map(o=>o.name+': '+o.value).join(' · '))+'</span><span class="muted">'+money(x.price)+' each</span></div><div class="qty"><button data-dec="'+i+'">−</button>'+x.qty+'<button data-inc="'+i+'">+</button></div><strong>'+money(x.price*x.qty)+'</strong></div>').join('')+'<div class="total"><span>Subtotal</span><span>'+money(cart.reduce((s,x)=>s+x.price*x.qty,0))+'</span></div><div class="field"><label>NAME FOR THE ORDER</label><input id="orderName" value="'+escapeHtml(user?.user_metadata?.full_name||'')+'" placeholder="Your name"></div><div class="field"><label>CONTACT NUMBER</label><input id="orderPhone" value="'+escapeHtml(user?.user_metadata?.phone||'')+'" placeholder="Your phone number"></div><div class="field"><label>ORDER TYPE</label><select id="fulfil"><option value="collection">Collection</option><option value="delivery">Delivery (fee confirmed on WhatsApp)</option></select></div><div class="field" id="addressField" hidden><label>DELIVERY ADDRESS</label><textarea id="deliveryAddress" placeholder="Full delivery address"></textarea></div><div class="field"><label>ORDER NOTES</label><textarea id="orderNote" placeholder="Anything else we should know?"></textarea></div><button class="btn" style="width:100%" id="placeOrder">Place order</button><p class="muted">You must be signed in. The shop confirms delivery fees and payment arrangements after receiving your order.</p>';
