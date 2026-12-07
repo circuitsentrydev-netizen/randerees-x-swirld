@@ -16,12 +16,12 @@ const input=$('#productPhotoZip'),status=$('#bulkPhotoStatus'),button=$('#bulkPh
 if(!file){toast('Choose the product photo ZIP first.');return;}
 if(!window.JSZip){toast('ZIP reader did not load. Refresh the admin page and try again.');return;}
 button.disabled=true;status.textContent='Opening photo pack…';
-const slug=v=>String(v||'').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[’']/g,'-').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const slug=v=>String(v||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'-').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 try{
-const archive=await JSZip.loadAsync(file),entries=Object.values(archive.files).filter(x=>!x.dir&&/\\.(jpe?g|png|webp)$/i.test(x.name));
+const archive=await JSZip.loadAsync(file),entries=Object.values(archive.files).filter(x=>!x.dir&&/\.(jpe?g|png|webp)$/i.test(x.name));
 let done=0,failed=[];
 for(const entry of entries){
-const filename=entry.name.split('/').pop(),key=filename.replace(/\\.(jpe?g|png|webp)$/i,'');
+const filename=entry.name.split('/').pop(),key=filename.replace(/\.(jpe?g|png|webp)$/i,'');
 const product=prods.find(p=>slug(p.name)===key);
 if(!product){failed.push(filename+' (no matching product)');continue;}
 try{
