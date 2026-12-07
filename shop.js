@@ -21,54 +21,35 @@
   function syncAuthUI(){const signedIn=!!user;$('#accountBtn').textContent=signedIn?'My account':'Sign in';$('#createBtn').hidden=signedIn;}
   async function loadData(){try{const [c,p,s]=await Promise.all([sb.from('categories').select('id,name,sort_order').eq('active',true).order('sort_order'),sb.from('products').select('id,category_id,name,description,price,emoji,image_url,sold_out,sort_order,options,categories(name)').eq('active',true).order('sort_order'),sb.from('site_settings').select('key,value').in('key',['announcement','storefront'])]);if(c.error)throw c.error;if(p.error)throw p.error;categories=c.data||[];products=p.data||[];const settings=Object.fromEntries((s.data||[]).map(x=>[x.key,x.value]));if(settings.announcement&&String(settings.announcement).trim()&&settings.announcement!=='""'){$('#announcement').textContent=String(settings.announcement).replace(/^"|"$/g,'');$('#announcement').hidden=false;}const storefront=settings.storefront||{};if(storefront.hero_image_url)$('#heroPhoto').src=storefront.hero_image_url;renderFilters();renderProducts();}catch(err){console.error(err);$('#products').innerHTML='<p class="muted">We could not load the menu just now. Please refresh the page.</p>'}}
   function renderFilters(){const names=['All',...categories.map(c=>c.name)];$('#filters').innerHTML=names.map(n=>'<button class="filter '+(category===n?'active':'')+'" data-category="'+escapeHtml(n)+'">'+escapeHtml(n)+'</button>').join('');$('#filters').onclick=e=>{const b=e.target.closest('[data-category]');if(!b)return;category=b.dataset.category;renderFilters();renderProducts()}}
-  function renderProducts(){const rows=products.filter(p=>category==='All'||p.categories?.name===category);$('#products').innerHTML=rows.length?rows.map(p=>`<article class="product"><div class="visual">${p.image_url?'<img src="'+escapeHtml(p.image_url)+'" alt="'+escapeHtml(p.name)+'">':'<div class="product-placeholder" aria-label="Product image unavailable"></div>'}</div><div class="product-body"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.description)}</p><div class="bottom"><span class="price">${money(p.price)}</span>${p.sold_out?'<span class="sold">Sold out</span>':'<button class="btn" data-add="${p.id}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price)}">Add to bag +</button>'}</div></div></article>`).join(''):'<p class="muted">No products in this category yet.</p>'}
-  // Add directly from the rendered product card. This avoids a second database lookup
-  // between displaying a live product and adding it to the customer's bag.
-  document.addEventListener('click',e=>{
-    const b=e.target.closest('button[data-add]');
-    if(!b)return;
-    e.preventDefault();
-    e.stopPropagation();
-    if(b.dataset.busy==='1')return;
-    b.dataset.busy='1';
-    try{
-      const id=String(b.dataset.add||'').trim();
-      let p=products.find(x=>String(x.id).trim()===id);
-      if(!p){
-        const price=Number(b.dataset.price);
-        const name=b.dataset.name;
-        if(!id||!name||!Number.isFinite(price))throw Error('This menu item could not be read. Please reload the menu.');
-        p={id,name,price,options:[]};
-      }
-      if(p.sold_out){toast('This item is currently sold out.');return;}
-      const chosen=[];
-      for(const o of (Array.isArray(p.options)?p.options:[])){
-        const choices=Array.isArray(o.choices)?o.choices:[];
-        if(!choices.length)continue;
-        const v=window.prompt('Choose '+o.name+': '+choices.join(', '),choices[0]);
-        if(v===null)return;
-        if(!choices.includes(v.trim())){toast('Please choose one of the listed options.');return;}
-        chosen.push({name:o.name,value:v.trim()});
-      }
-      const key=String(p.id)+'|'+JSON.stringify(chosen);
-      const item=cart.find(x=>x.key===key);
-      if(item)item.qty=Number(item.qty||0)+1;
-      else cart.push({key,product_id:p.id,name:p.name,price:Number(p.price),qty:1,options:chosen});
-      saveCart();
-      toast(p.name+' added to your bag.');
-      const original=b.textContent;
-      b.textContent='Added to bag';
-      b.disabled=true;
-      setTimeout(()=>{if(b.isConnected){b.textContent=original;b.disabled=false;}},900);
-    }catch(err){
-      console.error('Add to bag failed',err);
-      toast(err.message||'Could not add this item. Please try again.');
-    }finally{
-      b.dataset.busy='0';
-      if(b.isConnected)b.disabled=false;
+  function addProductToCart(p,button){
+    if(!p||!p.id){toast('This menu item could not be identified. Please reload the menu.');return;}
+    if(p.sold_out){toast('This item is currently sold out.');return;}
+    const chosen=[];
+    for(const o of (Array.isArray(p.options)?p.options:[])){
+      const choices=Array.isArray(o.choices)?o.choices:[];
+      if(!choices.length)continue;
+      const v=window.prompt('Choose '+o.name+': '+choices.join(', '),choices[0]);
+      if(v===null)return;
+      if(!choices.includes(v.trim())){toast('Please choose one of the listed options.');return;}
+      chosen.push({name:o.name,value:v.trim()});
     }
-  },true);
-  function renderCart(){const el=$('#cartBody');if(!cart.length){el.innerHTML='<p class="muted">Your bag is empty. Pick something delicious from the menu.</p>';return;}el.innerHTML=cart.map((x,i)=>'<div class="row"><div><strong>'+escapeHtml(x.name)+'</strong><span class="muted">'+escapeHtml(x.options.map(o=>o.name+': '+o.value).join(' · '))+'</span><span class="muted">'+money(x.price)+' each</span></div><div class="qty"><button data-dec="'+i+'">−</button>'+x.qty+'<button data-inc="'+i+'">+</button></div><strong>'+money(x.price*x.qty)+'</strong></div>').join('')+'<div class="total"><span>Subtotal</span><span>'+money(cart.reduce((s,x)=>s+x.price*x.qty,0))+'</span></div><div class="field"><label>NAME FOR THE ORDER</label><input id="orderName" value="'+escapeHtml(user?.user_metadata?.full_name||'')+'" placeholder="Your name"></div><div class="field"><label>CONTACT NUMBER</label><input id="orderPhone" value="'+escapeHtml(user?.user_metadata?.phone||'')+'" placeholder="Your phone number"></div><div class="field"><label>ORDER TYPE</label><select id="fulfil"><option value="collection">Collection</option><option value="delivery">Delivery (fee confirmed on WhatsApp)</option></select></div><div class="field" id="addressField" hidden><label>DELIVERY ADDRESS</label><textarea id="deliveryAddress" placeholder="Full delivery address"></textarea></div><div class="field"><label>ORDER NOTES</label><textarea id="orderNote" placeholder="Anything else we should know?"></textarea></div><button class="btn" style="width:100%" id="placeOrder">Place order</button><p class="muted">You must be signed in. The shop confirms delivery fees and payment arrangements after receiving your order.</p>';
+    const key=String(p.id)+'|'+JSON.stringify(chosen);
+    const item=cart.find(x=>x.key===key);
+    if(item)item.qty=Number(item.qty||0)+1;
+    else cart.push({key,product_id:p.id,name:p.name,price:Number(p.price),qty:1,options:chosen});
+    saveCart();
+    toast(p.name+' added to your bag.');
+    if(button){const original=button.textContent;button.textContent='Added to bag';button.disabled=true;setTimeout(()=>{if(button.isConnected){button.textContent=original;button.disabled=false;}},900);}
+  }
+  function renderProducts(){
+    const rows=products.filter(p=>category==='All'||p.categories?.name===category);
+    $('#products').innerHTML=rows.length?rows.map(p=>`<article class="product"><div class="visual">${p.image_url?'<img src="'+escapeHtml(p.image_url)+'" alt="'+escapeHtml(p.name)+'" loading="lazy">':'<div class="product-placeholder" aria-label="Product image unavailable"></div>'}</div><div class="product-body"><h3>${escapeHtml(p.name)}</h3><p>${escapeHtml(p.description)}</p><div class="bottom"><span class="price">${money(p.price)}</span>${p.sold_out?'<span class="sold">Sold out</span>':'<button class="btn" type="button" data-add="${p.id}">Add to bag +</button>'}</div></div></article>`).join(''):'<p class="muted">No products in this category yet.</p>';
+    $('#products').querySelectorAll('button[data-add]').forEach(button=>{
+      const p=rows.find(item=>String(item.id)===String(button.dataset.add));
+      button.addEventListener('click',event=>{event.preventDefault();if(button.dataset.busy==='1')return;button.dataset.busy='1';try{addProductToCart(p,button);}catch(error){console.error('Cart add failed',error);toast(error.message||'Could not add this item. Please try again.');}finally{button.dataset.busy='0';}});
+    });
+  }
+  function renderCart(){const el=$('#cartBody');if(!cart.length){el.innerHTML='<p class="muted">Your bag is empty. Pick something delicious from the menu.</p>';return;}el.innerHTML=cart.map((x,i)=>'<div class="row"><div><strong>'+escapeHtml(x.name)+'</strong><span class="muted">'+escapeHtml((Array.isArray(x.options)?x.options:[]).map(o=>o.name+': '+o.value).join(' · '))+'</span><span class="muted">'+money(x.price)+' each</span></div><div class="qty"><button data-dec="'+i+'">−</button>'+x.qty+'<button data-inc="'+i+'">+</button></div><strong>'+money(x.price*x.qty)+'</strong></div>').join('')+'<div class="total"><span>Subtotal</span><span>'+money(cart.reduce((s,x)=>s+x.price*x.qty,0))+'</span></div><div class="field"><label>NAME FOR THE ORDER</label><input id="orderName" value="'+escapeHtml(user?.user_metadata?.full_name||'')+'" placeholder="Your name"></div><div class="field"><label>CONTACT NUMBER</label><input id="orderPhone" value="'+escapeHtml(user?.user_metadata?.phone||'')+'" placeholder="Your phone number"></div><div class="field"><label>ORDER TYPE</label><select id="fulfil"><option value="collection">Collection</option><option value="delivery">Delivery (fee confirmed on WhatsApp)</option></select></div><div class="field" id="addressField" hidden><label>DELIVERY ADDRESS</label><textarea id="deliveryAddress" placeholder="Full delivery address"></textarea></div><div class="field"><label>ORDER NOTES</label><textarea id="orderNote" placeholder="Anything else we should know?"></textarea></div><button class="btn" style="width:100%" id="placeOrder">Place order</button><p class="muted">You must be signed in. The shop confirms delivery fees and payment arrangements after receiving your order.</p>';
     $('#fulfil').onchange=()=>$('#addressField').hidden=$('#fulfil').value!=='delivery';
   }
   $('#cartBody').onclick=e=>{const d=e.target.closest('[data-dec]'),i=e.target.closest('[data-inc]');if(d){const n=+d.dataset.dec;cart[n].qty--;if(cart[n].qty<1)cart.splice(n,1);saveCart();renderCart()}if(i){cart[+i.dataset.inc].qty++;saveCart();renderCart()}if(e.target.id==='placeOrder')placeOrder(e.target)};
